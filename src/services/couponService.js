@@ -61,3 +61,48 @@ const createCoupon = async ({ sellerId, code, brand, category, discountValue, ex
 };
 
 module.exports = { createCoupon };
+const getCoupons = async ({ category, brand, search, sortBy }) => {
+  const filter = { status: 'approved' };
+
+  if (category) {
+    filter.category = category;
+  }
+
+  if (brand) {
+    filter.brand = { $regex: brand, $options: 'i' };
+  }
+
+  if (search) {
+    filter.$or = [
+      { brand: { $regex: search, $options: 'i' } },
+      { discountValue: { $regex: search, $options: 'i' } },
+    ];
+  }
+
+  let sortOption = { createdAt: -1 };
+  if (sortBy === 'expiry') {
+    sortOption = { expiryDate: 1 };
+  } else if (sortBy === 'price-low') {
+    sortOption = { price: 1 };
+  } else if (sortBy === 'price-high') {
+    sortOption = { price: -1 };
+  }
+
+  const coupons = await Coupon.find(filter).sort(sortOption);
+
+  return coupons;
+};
+
+const getCouponById = async (couponId) => {
+  const coupon = await Coupon.findById(couponId);
+
+  if (!coupon) {
+    const error = new Error('Coupon not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  return coupon;
+};
+
+module.exports = { createCoupon, getCoupons, getCouponById };

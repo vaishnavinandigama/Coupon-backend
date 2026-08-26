@@ -1,4 +1,4 @@
-const { createCoupon } = require('../services/couponService');
+const { createCoupon, getCoupons, getCouponById } = require('../services/couponService');
 
 const uploadCoupon = async (req, res) => {
   try {
@@ -32,4 +32,31 @@ const uploadCoupon = async (req, res) => {
   }
 };
 
-module.exports = { uploadCoupon };
+const listCoupons = async (req, res) => {
+  try {
+    const { category, brand, search, sortBy } = req.query;
+
+    const coupons = await getCoupons({ category, brand, search, sortBy });
+
+    res.status(200).json({
+      count: coupons.length,
+      coupons,
+    });
+  } catch (error) {
+    const statusCode = error.statusCode || 500;
+    res.status(statusCode).json({ message: error.message || 'Something went wrong' });
+  }
+};
+
+const getCouponDetails = async (req, res) => {
+  try {
+    const coupon = await getCouponById(req.params.id);
+
+    res.status(200).json({ coupon });
+  } catch (error) {
+    const statusCode = error.statusCode || 500;
+    res.status(statusCode).json({ message: error.message || 'Something went wrong' });
+  }
+};
+
+module.exports = { uploadCoupon, listCoupons, getCouponDetails };
