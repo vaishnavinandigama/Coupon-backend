@@ -106,3 +106,39 @@ const getCouponById = async (couponId) => {
 };
 
 module.exports = { createCoupon, getCoupons, getCouponById };
+const getPendingCoupons = async () => {
+  const coupons = await Coupon.find({ status: 'pending' }).select('+code');
+  return coupons;
+};
+
+const approveCoupon = async (couponId) => {
+  const coupon = await Coupon.findById(couponId);
+
+  if (!coupon) {
+    const error = new Error('Coupon not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  coupon.status = 'approved';
+  await coupon.save();
+
+  return coupon;
+};
+
+const rejectCoupon = async (couponId) => {
+  const coupon = await Coupon.findById(couponId);
+
+  if (!coupon) {
+    const error = new Error('Coupon not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  coupon.status = 'rejected';
+  await coupon.save();
+
+  return coupon;
+};
+
+module.exports = { createCoupon, getCoupons, getCouponById, getPendingCoupons, approveCoupon, rejectCoupon };
