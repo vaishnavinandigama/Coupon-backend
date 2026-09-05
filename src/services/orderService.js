@@ -45,4 +45,22 @@ const purchaseCoupon = async ({ buyerId, couponId }) => {
   };
 };
 
-module.exports = { purchaseCoupon };
+const getBuyerOrders = async (buyerId) => {
+  const orders = await Order.find({ buyer: buyerId })
+    .populate('coupon', 'brand category discountValue screenshotUrl')
+    .populate('seller', 'name email')
+    .sort({ createdAt: -1 });
+
+  return orders;
+};
+
+const getSellerOrders = async (sellerId) => {
+  const orders = await Order.find({ seller: sellerId })
+    .populate('coupon', 'brand category discountValue')
+    .populate('buyer', 'name email')
+    .sort({ createdAt: -1 });
+
+  return orders;
+};
+
+module.exports = { purchaseCoupon, getBuyerOrders, getSellerOrders };
