@@ -1,6 +1,7 @@
 const cloudinary = require('../config/cloudinary');
 const Coupon = require('../models/Coupon');
 const { startOfToday, escapeRegex } = require('../utils/couponRules');
+const parseQuery = require('../utils/parseQuery');
 
 const uploadToCloudinary = (fileBuffer) => {
   return new Promise((resolve, reject) => {
@@ -88,10 +89,23 @@ const getCoupons = async ({ category, brand, search, sortBy }) => {
   }
 
   if (search) {
-    filter.$or = [
-      { brand: { $regex: escapeRegex(search), $options: 'i' } },
-      { discountValue: { $regex: escapeRegex(search), $options: 'i' } },
-    ];
+    const { category: found, maxPrice, withinDays, keywords } = parseQuery(search);
+
+    if (found && !category) {
+      filter.category = found;
+    }
+    if (maxPrice !== null) {
+      filter.price = { $lte: maxPrice };
+    }
+    if (withinDays !== null) {
+      filter.expiryDate.$lte = new Date(startOfToday().getTime() + withinDays * 86400000);
+    }
+    if (keywords.length) {
+      filter.$and = keywords.map((word) => {
+        const match = { $regex: escapeRegex(word), $options: 'i' };
+        return { $or: [{ brand: match }, { discountValue: match }, { termsAndConditions: match }] };
+      });
+    }
   }
 
   let sortOption = { createdAt: -1 };
