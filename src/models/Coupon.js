@@ -38,6 +38,7 @@ const couponSchema = new mongoose.Schema(
     screenshotUrl: {
       type: String,
       required: [true, 'Screenshot proof is required'],
+      select: false, // may show the code
     },
     status: {
       type: String,

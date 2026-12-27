@@ -1,9 +1,10 @@
 const Order = require('../models/Order');
 const Coupon = require('../models/Coupon');
+const { startOfToday } = require('../utils/couponRules');
 
 const purchaseCoupon = async ({ buyerId, couponId }) => {
   const claimedCoupon = await Coupon.findOneAndUpdate(
-    { _id: couponId, status: 'approved' },
+    { _id: couponId, status: 'approved', expiryDate: { $gte: startOfToday() } },
     { status: 'sold' },
     { new: true }
   ).select('+code');
@@ -47,7 +48,7 @@ const purchaseCoupon = async ({ buyerId, couponId }) => {
 
 const getBuyerOrders = async (buyerId) => {
   const orders = await Order.find({ buyer: buyerId })
-    .populate('coupon', 'brand category discountValue screenshotUrl')
+    .populate('coupon', 'brand category discountValue +screenshotUrl')
     .populate('seller', 'name email')
     .sort({ createdAt: -1 });
 

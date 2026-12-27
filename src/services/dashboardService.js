@@ -16,7 +16,8 @@ const getSellerDashboard = async (sellerId) => {
 };
 
 const getBuyerDashboard = async (buyerId) => {
-  const purchases = await Order.find({ buyer: buyerId }).populate('coupon', 'brand category discountValue');
+  const purchases = await Order.find({ buyer: buyerId })
+    .populate('coupon', 'brand category discountValue expiryDate +code');
 
   const totalSpent = purchases.reduce((sum, order) => sum + order.amount, 0);
 

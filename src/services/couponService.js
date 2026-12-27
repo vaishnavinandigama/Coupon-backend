@@ -1,5 +1,6 @@
 const cloudinary = require('../config/cloudinary');
 const Coupon = require('../models/Coupon');
+const { startOfToday, escapeRegex } = require('../utils/couponRules');
 
 const uploadToCloudinary = (fileBuffer) => {
   return new Promise((resolve, reject) => {
@@ -43,9 +44,24 @@ const createCoupon = async ({ sellerId, code, brand, category, discountValue, ex
     throw error;
   }
 
-  const screenshotUrl = await uploadToCloudinary(fileBuffer);
+  if (couponDraft.expiryDate < startOfToday()) {
+    const error = new Error('This coupon has already expired');
+    error.statusCode = 400;
+    throw error;
+  }
 
-  couponDraft.screenshotUrl = screenshotUrl;
+  const duplicate = await Coupon.exists({
+    brand: { $regex: `^${escapeRegex(couponDraft.brand)}$`, $options: 'i' },
+    code: couponDraft.code,
+    status: { $in: ['pending', 'approved', 'sold'] },
+  });
+  if (duplicate) {
+    const error = new Error('This coupon has already been listed');
+    error.statusCode = 409;
+    throw error;
+  }
+
+  couponDraft.screenshotUrl = await uploadToCloudinary(fileBuffer);
   await couponDraft.save();
 
   return {
@@ -60,22 +76,21 @@ const createCoupon = async ({ sellerId, code, brand, category, discountValue, ex
   };
 };
 
-module.exports = { createCoupon };
 const getCoupons = async ({ category, brand, search, sortBy }) => {
-  const filter = { status: 'approved' };
+  const filter = { status: 'approved', expiryDate: { $gte: startOfToday() } };
 
   if (category) {
     filter.category = category;
   }
 
   if (brand) {
-    filter.brand = { $regex: brand, $options: 'i' };
+    filter.brand = { $regex: escapeRegex(brand), $options: 'i' };
   }
 
   if (search) {
     filter.$or = [
-      { brand: { $regex: search, $options: 'i' } },
-      { discountValue: { $regex: search, $options: 'i' } },
+      { brand: { $regex: escapeRegex(search), $options: 'i' } },
+      { discountValue: { $regex: escapeRegex(search), $options: 'i' } },
     ];
   }
 
@@ -88,9 +103,7 @@ const getCoupons = async ({ category, brand, search, sortBy }) => {
     sortOption = { price: -1 };
   }
 
-  const coupons = await Coupon.find(filter).sort(sortOption);
-
-  return coupons;
+  return Coupon.find(filter).sort(sortOption);
 };
 
 const getCouponById = async (couponId) => {
@@ -105,18 +118,16 @@ const getCouponById = async (couponId) => {
   return coupon;
 };
 
-module.exports = { createCoupon, getCoupons, getCouponById };
 const getPendingCoupons = async () => {
-  const coupons = await Coupon.find({ status: 'pending' }).select('+code');
-  return coupons;
+  return Coupon.find({ status: 'pending' }).select('+code +screenshotUrl');
 };
 
 const approveCoupon = async (couponId) => {
-  const coupon = await Coupon.findById(couponId);
+  const coupon = await getCouponById(couponId);
 
-  if (!coupon) {
-    const error = new Error('Coupon not found');
-    error.statusCode = 404;
+  if (coupon.expiryDate < startOfToday()) {
+    const error = new Error('Cannot approve an expired coupon');
+    error.statusCode = 400;
     throw error;
   }
 
@@ -127,14 +138,7 @@ const approveCoupon = async (couponId) => {
 };
 
 const rejectCoupon = async (couponId) => {
-  const coupon = await Coupon.findById(couponId);
-
-  if (!coupon) {
-    const error = new Error('Coupon not found');
-    error.statusCode = 404;
-    throw error;
-  }
-
+  const coupon = await getCouponById(couponId);
   coupon.status = 'rejected';
   await coupon.save();
 
