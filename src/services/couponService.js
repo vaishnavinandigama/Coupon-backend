@@ -1,3 +1,4 @@
+const { rankByMeaning } = require('../utils/semanticSearch');
 const cloudinary = require('../config/cloudinary');
 const Coupon = require('../models/Coupon');
 const { startOfToday, escapeRegex } = require('../utils/couponRules');
@@ -79,6 +80,7 @@ const createCoupon = async ({ sellerId, code, brand, category, discountValue, ex
 
 const getCoupons = async ({ category, brand, search, sortBy }) => {
   const filter = { status: 'approved', expiryDate: { $gte: startOfToday() } };
+  let words = [];
 
   if (category) {
     filter.category = category;
@@ -90,6 +92,7 @@ const getCoupons = async ({ category, brand, search, sortBy }) => {
 
   if (search) {
     const { category: found, maxPrice, withinDays, keywords } = parseQuery(search);
+    words = keywords;
 
     if (found && !category) {
       filter.category = found;
@@ -99,12 +102,6 @@ const getCoupons = async ({ category, brand, search, sortBy }) => {
     }
     if (withinDays !== null) {
       filter.expiryDate.$lte = new Date(startOfToday().getTime() + withinDays * 86400000);
-    }
-    if (keywords.length) {
-      filter.$and = keywords.map((word) => {
-        const match = { $regex: escapeRegex(word), $options: 'i' };
-        return { $or: [{ brand: match }, { discountValue: match }, { termsAndConditions: match }] };
-      });
     }
   }
 
@@ -117,7 +114,22 @@ const getCoupons = async ({ category, brand, search, sortBy }) => {
     sortOption = { price: -1 };
   }
 
-  return Coupon.find(filter).sort(sortOption);
+  const coupons = await Coupon.find(filter).sort(sortOption);
+  if (!words.length) {
+    return coupons;
+  }
+
+  try {
+    const ranked = await rankByMeaning(words, coupons);
+    // Keep the chosen sort order if there is one, otherwise show best matches first.
+    return sortBy ? coupons.filter((c) => ranked.includes(c)) : ranked;
+  } catch (error) {
+    console.error('Meaning search failed, using word match:', error.message);
+    return coupons.filter((c) => {
+      const text = `${c.brand} ${c.discountValue} ${c.termsAndConditions || ''}`.toLowerCase();
+      return words.every((w) => text.includes(w));
+    });
+  }
 };
 
 const getCouponById = async (couponId) => {
