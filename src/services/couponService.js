@@ -3,6 +3,7 @@ const cloudinary = require('../config/cloudinary');
 const Coupon = require('../models/Coupon');
 const { startOfToday, escapeRegex } = require('../utils/couponRules');
 const parseQuery = require('../utils/parseQuery');
+const { releaseExpired } = require('../utils/reservations');
 
 const uploadToCloudinary = (fileBuffer) => {
   return new Promise((resolve, reject) => {
@@ -55,7 +56,7 @@ const createCoupon = async ({ sellerId, code, brand, category, discountValue, ex
   const duplicate = await Coupon.exists({
     brand: { $regex: `^${escapeRegex(couponDraft.brand)}$`, $options: 'i' },
     code: couponDraft.code,
-    status: { $in: ['pending', 'approved', 'sold'] },
+    status: { $in: ['pending', 'approved', 'reserved', 'sold'] },
   });
   if (duplicate) {
     const error = new Error('This coupon has already been listed');
@@ -81,6 +82,8 @@ const createCoupon = async ({ sellerId, code, brand, category, discountValue, ex
 const getCoupons = async ({ category, brand, search, sortBy }) => {
   const filter = { status: 'approved', expiryDate: { $gte: startOfToday() } };
   let words = [];
+
+  await releaseExpired();
 
   if (category) {
     filter.category = category;

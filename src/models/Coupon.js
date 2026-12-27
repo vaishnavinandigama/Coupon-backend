@@ -42,9 +42,11 @@ const couponSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['pending', 'approved', 'rejected', 'sold', 'expired'],
+      enum: ['pending', 'approved', 'rejected', 'reserved', 'sold', 'expired'],
       default: 'pending',
     },
+    reservedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', select: false },
+    reservedUntil: { type: Date, select: false },
     price: {
       type: Number,
       required: [true, 'Price is required'],

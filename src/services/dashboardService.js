@@ -3,7 +3,7 @@ const Order = require('../models/Order');
 
 const getSellerDashboard = async (sellerId) => {
   const coupons = await Coupon.find({ seller: sellerId });
-  const sales = await Order.find({ seller: sellerId });
+  const sales = await Order.find({ seller: sellerId, paymentStatus: 'paid' });
 
   const totalEarnings = sales.reduce((sum, order) => sum + order.amount, 0);
 
@@ -16,7 +16,7 @@ const getSellerDashboard = async (sellerId) => {
 };
 
 const getBuyerDashboard = async (buyerId) => {
-  const purchases = await Order.find({ buyer: buyerId })
+  const purchases = await Order.find({ buyer: buyerId, paymentStatus: 'paid' })
     .populate('coupon', 'brand category discountValue expiryDate +code');
 
   const totalSpent = purchases.reduce((sum, order) => sum + order.amount, 0);
